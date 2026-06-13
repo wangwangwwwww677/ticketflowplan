@@ -1,0 +1,15 @@
+{
+  "name": "ticketflow",
+  "version": "1.0.0",
+  "description": "TicketFlow - 轻量 Ticket 流转系统 (全栈 MVP)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node db/seed.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "express-session": "^1.18.0",
+    "sql.js": "^1.10.0"
+  }
+}

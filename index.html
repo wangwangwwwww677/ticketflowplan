@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TicketFlow - 轻量 Ticket 流转系统</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- 登录页面 -->
+    <div id="login-page" class="page active">
+        <div class="login-container">
+            <div class="login-header">
+                <h1>TicketFlow</h1>
+                <p class="subtitle">轻量 Ticket 流转系统</p>
+            </div>
+            <div class="login-box">
+                <h2>选择角色进入</h2>
+                <div class="role-cards">
+                    <div class="role-card" onclick="loginAs('submitter')">
+                        <div class="role-icon">📋</div>
+                        <h3>提交者</h3>
+                        <p>提交事情到系统中</p>
+                    </div>
+                    <div class="role-card" onclick="loginAs('dispatcher')">
+                        <div class="role-icon">🔀</div>
+                        <h3>调度者</h3>
+                        <p>接住并调度 Ticket</p>
+                    </div>
+                    <div class="role-card" onclick="loginAs('completer')">
+                        <div class="role-icon">✅</div>
+                        <h3>完成者</h3>
+                        <p>推进并完成处理</p>
+                    </div>
+                </div>
+                <div class="demo-mode">
+                    <label>
+                        <input type="checkbox" id="demo-mode" checked>
+                        Demo 模式（无需登录）
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主应用 -->
+    <div id="app-page" class="page">
+        <header class="app-header">
+            <div class="header-left">
+                <h1 class="logo">TicketFlow</h1>
+            </div>
+            <div class="header-center">
+                <nav class="role-tabs">
+                    <button class="tab active" data-role="submitter" onclick="switchRole('submitter')">📋 提交者工作台</button>
+                    <button class="tab" data-role="dispatcher" onclick="switchRole('dispatcher')">🔀 调度者工作台</button>
+                    <button class="tab" data-role="completer" onclick="switchRole('completer')">✅ 完成者工作台</button>
+                </nav>
+            </div>
+            <div class="header-right">
+                <span id="current-role-badge" class="role-badge role-submitter">提交者</span>
+                <button class="btn btn-outline" onclick="logout()">退出</button>
+            </div>
+        </header>
+
+        <main class="app-main">
+            <!-- 提交者工作台 -->
+            <section id="workbench-submitter" class="workbench active">
+                <div class="workbench-header">
+                    <h2>📋 提交者工作台</h2>
+                    <p class="workbench-desc">在此提交和跟踪你的 Ticket</p>
+                </div>
+
+                <div class="workbench-body">
+                    <!-- 新建 Ticket -->
+                    <div class="card create-ticket-card">
+                        <h3>提交新 Ticket</h3>
+                        <form id="create-ticket-form" onsubmit="createTicket(event)">
+                            <div class="form-group">
+                                <label for="ticket-title">标题 <span class="required">*</span></label>
+                                <input type="text" id="ticket-title" placeholder="例如：会议室投影仪坏了" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="ticket-desc">描述</label>
+                                <textarea id="ticket-desc" rows="3" placeholder="详细描述问题..."></textarea>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="ticket-priority">优先级</label>
+                                    <select id="ticket-priority">
+                                        <option value="low">低</option>
+                                        <option value="medium" selected>中</option>
+                                        <option value="high">高</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="ticket-due">期望完成日期</label>
+                                    <input type="date" id="ticket-due">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary">提交 Ticket</button>
+                        </form>
+                    </div>
+
+                    <!-- 我提交的 Ticket 列表 -->
+                    <div class="card">
+                        <h3>我提交的 Ticket</h3>
+                        <div class="filter-bar">
+                            <button class="filter-btn active" data-filter="all" onclick="filterMyTickets('all')">全部</button>
+                            <button class="filter-btn" data-filter="submitted" onclick="filterMyTickets('submitted')">待调度</button>
+                            <button class="filter-btn" data-filter="assigned" onclick="filterMyTickets('assigned')">已指派</button>
+                            <button class="filter-btn" data-filter="doing" onclick="filterMyTickets('doing')">处理中</button>
+                            <button class="filter-btn" data-filter="done" onclick="filterMyTickets('done')">已完成</button>
+                        </div>
+                        <div id="my-tickets-list" class="ticket-list">
+                            <div class="empty-state">
+                                <div class="empty-icon">📭</div>
+                                <p>暂无 Ticket，提交一个试试</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 调度者工作台 -->
+            <section id="workbench-dispatcher" class="workbench">
+                <div class="workbench-header">
+                    <h2>🔀 调度者工作台</h2>
+                    <p class="workbench-desc">接住 Ticket 并进行调度指派</p>
+                </div>
+
+                <div class="workbench-body">
+                    <!-- 统计面板 -->
+                    <div class="stats-row">
+                        <div class="stat-card stat-danger">
+                            <div class="stat-number" id="stat-high-pending">0</div>
+                            <div class="stat-label">高优先级待调度</div>
+                        </div>
+                        <div class="stat-card stat-warning">
+                            <div class="stat-number" id="stat-due-today">0</div>
+                            <div class="stat-label">今日到期</div>
+                        </div>
+                        <div class="stat-card stat-info">
+                            <div class="stat-number" id="stat-total-pending">0</div>
+                            <div class="stat-label">待调度总数</div>
+                        </div>
+                    </div>
+
+                    <!-- 待调度队列 -->
+                    <div class="card">
+                        <h3>待调度队列</h3>
+                        <div id="pending-dispatch-list" class="ticket-list">
+                            <div class="empty-state">
+                                <div class="empty-icon">📭</div>
+                                <p>暂无待调度的 Ticket</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 已调度 Ticket -->
+                    <div class="card">
+                        <h3>已调度 Ticket</h3>
+                        <div class="filter-bar">
+                            <button class="filter-btn active" data-filter="all" onclick="filterDispatchedTickets('all')">全部</button>
+                            <button class="filter-btn" data-filter="assigned" onclick="filterDispatchedTickets('assigned')">已指派</button>
+                            <button class="filter-btn" data-filter="doing" onclick="filterDispatchedTickets('doing')">处理中</button>
+                            <button class="filter-btn" data-filter="done" onclick="filterDispatchedTickets('done')">已完成</button>
+                        </div>
+                        <div id="dispatched-list" class="ticket-list">
+                            <div class="empty-state">
+                                <div class="empty-icon">📭</div>
+                                <p>暂无已调度的 Ticket</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 完成者工作台 -->
+            <section id="workbench-completer" class="workbench">
+                <div class="workbench-header">
+                    <h2>✅ 完成者工作台</h2>
+                    <p class="workbench-desc">推进并完成分配给你的 Ticket</p>
+                </div>
+
+                <div class="workbench-body">
+                    <!-- 统计面板 -->
+                    <div class="stats-row">
+                        <div class="stat-card stat-danger">
+                            <div class="stat-number" id="stat-my-high">0</div>
+                            <div class="stat-label">高优先级待处理</div>
+                        </div>
+                        <div class="stat-card stat-warning">
+                            <div class="stat-number" id="stat-my-overdue">0</div>
+                            <div class="stat-label">已逾期</div>
+                        </div>
+                        <div class="stat-card stat-success">
+                            <div class="stat-number" id="stat-my-done">0</div>
+                            <div class="stat-label">已完成</div>
+                        </div>
+                    </div>
+
+                    <!-- 我的待办 -->
+                    <div class="card">
+                        <h3>待我处理</h3>
+                        <div id="my-todo-list" class="ticket-list">
+                            <div class="empty-state">
+                                <div class="empty-icon">📭</div>
+                                <p>暂无待处理的 Ticket</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 我已完成 -->
+                    <div class="card">
+                        <h3>我已完成</h3>
+                        <div id="my-done-list" class="ticket-list">
+                            <div class="empty-state">
+                                <div class="empty-icon">📭</div>
+                                <p>暂无已完成的 Ticket</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Ticket 详情弹窗 -->
+    <div id="ticket-modal" class="modal" onclick="closeModalOutside(event)">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Ticket 详情</h3>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div id="modal-body" class="modal-body">
+                <!-- 动态填充 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 调度弹窗 -->
+    <div id="dispatch-modal" class="modal" onclick="closeModalOutside(event)">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>调度 Ticket</h3>
+                <button class="modal-close" onclick="closeDispatchModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="dispatch-ticket-info" class="dispatch-info"></div>
+                <form id="dispatch-form" onsubmit="submitDispatch(event)">
+                    <input type="hidden" id="dispatch-ticket-id">
+                    <div class="form-group">
+                        <label for="dispatch-priority">优先级 <span class="required">*</span></label>
+                        <select id="dispatch-priority" required>
+                            <option value="low">低</option>
+                            <option value="medium" selected>中</option>
+                            <option value="high">高</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="dispatch-assignee">指派给 <span class="required">*</span></label>
+                        <select id="dispatch-assignee" required>
+                            <option value="">请选择完成者</option>
+                            <option value="completer-1">完成者 A</option>
+                            <option value="completer-2">完成者 B</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="dispatch-due">截止日期</label>
+                        <input type="date" id="dispatch-due">
+                    </div>
+                    <div class="form-group">
+                        <label for="dispatch-note">调度备注</label>
+                        <textarea id="dispatch-note" rows="2" placeholder="给完成者的说明..."></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-outline" onclick="closeDispatchModal()">取消</button>
+                        <button type="submit" class="btn btn-primary">确认调度</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 通知 -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
